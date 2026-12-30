@@ -46,10 +46,10 @@ final class TextInserter {
     func insert(_ text: String, chatNewlines: Bool = false, pressReturn: Bool = false) {
         guard !text.isEmpty || pressReturn else { return }
         if isRemoteClientFront() {
-            if !text.isEmpty { copyForRemoteWindow(text) }
+            let copied = text.isEmpty ? nil : copyForRemoteWindow(text)
             if frontBundleID == Self.moonlightBundleID {
                 DispatchQueue.global(qos: .userInitiated).async {
-                    self.pasteInMoonlight(hasText: !text.isEmpty, pressReturn: pressReturn)
+                    self.pasteInMoonlight(copied: copied, hasText: !text.isEmpty, pressReturn: pressReturn)
                 }
             }
             return
@@ -73,11 +73,13 @@ final class TextInserter {
         }
     }
 
-    /// Replaces the clipboard with `text`. Call on main.
-    func copyToClipboard(_ text: String) {
+    /// Replaces the clipboard with `text`. Returns the pasteboard's change count, or nil if the
+    /// write failed. Call on main.
+    @discardableResult
+    func copyToClipboard(_ text: String) -> Int? {
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.setString(text, forType: .string)
+        return pb.setString(text, forType: .string) ? pb.changeCount : nil
     }
 
     // MARK: - Remote desktop
@@ -95,15 +97,23 @@ final class TextInserter {
     /// A synthesized ⌘V doesn't work either: clients such as Parsec read the keyboard below the
     /// CGEvent layer. The clipboard does sync to the remote machine, so the previous clipboard
     /// contents are replaced on purpose. Call on main.
-    private func copyForRemoteWindow(_ text: String) {
-        copyToClipboard(text)
+    private func copyForRemoteWindow(_ text: String) -> Int? {
+        let copied = copyToClipboard(text)
         UsageCounters.shared.count(.remoteClipboard); UsageCounters.shared.insert(.clipboard)
         Log.info("copied \(text.utf16.count) UTF-16 units to clipboard for remote window")
+        return copied
     }
 
     /// Moonlight sends key codes only, so typed text arrives as "aaa", and it doesn't sync the
     /// clipboard. Its ⌃⌥⇧V shortcut types the Mac clipboard on the host.
-    private func pasteInMoonlight(hasText: Bool, pressReturn: Bool) {
+    private func pasteInMoonlight(copied: Int?, hasText: Bool, pressReturn: Bool) {
+        // ⌃⌥⇧V makes the host type whatever is on the clipboard, so it must still be this dictation.
+        guard Self.canPasteInMoonlight(hasText: hasText, copied: copied,
+                                       clipboard: NSPasteboard.general.changeCount, front: frontBundleID) else {
+            Log.warn("Moonlight lost focus or the clipboard changed — not pasting")
+            UsageCounters.shared.count(.insertError)
+            return
+        }
         if IsSecureEventInputEnabled() {
             Log.warn("Secure Input is active — can't press ⌃⌥⇧V in Moonlight; text is on the clipboard")
             UsageCounters.shared.count(.insertError)
@@ -119,7 +129,13 @@ final class TextInserter {
         }
         guard pressReturn else { return }
         if hasText { usleep(150_000) }   // text and keys are sent separately; let the text land first
+        guard frontBundleID == Self.moonlightBundleID else { return }
         postReturn(src)
+    }
+
+    static func canPasteInMoonlight(hasText: Bool, copied: Int?, clipboard: Int, front: String?) -> Bool {
+        guard front == moonlightBundleID else { return false }
+        return !hasText || copied == clipboard
     }
 
     /// ⌃⌥⇧V with the modifiers as their own events, since Moonlight ignores the flags on the V.

@@ -10,6 +10,15 @@ final class RemoteClientTests: XCTestCase {
         XCTAssertFalse(TextInserter.isRemoteClient(nil))
     }
 
+    func testMoonlightPasteNeedsFocusAndThisDictationOnTheClipboard() {
+        let moonlight = "com.moonlight-stream.Moonlight"
+        XCTAssertTrue(TextInserter.canPasteInMoonlight(hasText: true, copied: 7, clipboard: 7, front: moonlight))
+        XCTAssertFalse(TextInserter.canPasteInMoonlight(hasText: true, copied: 7, clipboard: 8, front: moonlight))
+        XCTAssertFalse(TextInserter.canPasteInMoonlight(hasText: true, copied: nil, clipboard: 7, front: moonlight))
+        XCTAssertFalse(TextInserter.canPasteInMoonlight(hasText: true, copied: 7, clipboard: 7, front: "com.apple.Safari"))
+        XCTAssertTrue(TextInserter.canPasteInMoonlight(hasText: false, copied: nil, clipboard: 7, front: moonlight))
+    }
+
     func testMoonlightPasteShortcut() {
         let events = TextInserter.moonlightPasteEvents(nil)
         let keys = events.map { Int($0.getIntegerValueField(.keyboardEventKeycode)) }
