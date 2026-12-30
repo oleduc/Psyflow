@@ -34,14 +34,24 @@ final class TextInserter {
         "com.philandro.anydesk",         // AnyDesk
         "com.p5sys.jump.mac.viewer",     // Jump Desktop
         "com.p5sys.jump.mac.viewer.st",  // Jump Desktop (Mac App Store)
+        moonlightBundleID,               // Moonlight
     ]
+    private static let moonlightBundleID = "com.moonlight-stream.Moonlight"
+
+    /// Set on synthesized modifier keys so `HotkeyManager` doesn't take them for the push-to-talk key.
+    static let syntheticEventTag: Int64 = 0x7073_7946   // 'psyF'
 
     /// `chatNewlines`: type line breaks as ⌥Return, since a plain Return sends the message in chat apps.
     /// `pressReturn`: press Return once the text is in. Empty text with `pressReturn` just presses it.
     func insert(_ text: String, chatNewlines: Bool = false, pressReturn: Bool = false) {
         guard !text.isEmpty || pressReturn else { return }
         if isRemoteClientFront() {
-            if !text.isEmpty { copyForRemoteWindow(text) }
+            let copied = text.isEmpty ? nil : copyForRemoteWindow(text)
+            if frontBundleID == Self.moonlightBundleID {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    self.pasteInMoonlight(copied: copied, hasText: !text.isEmpty, pressReturn: pressReturn)
+                }
+            }
             return
         }
         if !text.isEmpty, axInsertTrustworthy(), insertViaAccessibility(text) {
@@ -63,18 +73,23 @@ final class TextInserter {
         }
     }
 
-    /// Replaces the clipboard with `text`. Call on main.
-    func copyToClipboard(_ text: String) {
+    /// Replaces the clipboard with `text`. Returns the pasteboard's change count, or nil if the
+    /// write failed. Call on main.
+    @discardableResult
+    func copyToClipboard(_ text: String) -> Int? {
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.setString(text, forType: .string)
+        return pb.setString(text, forType: .string) ? pb.changeCount : nil
     }
 
     // MARK: - Remote desktop
 
-    func isRemoteClientFront() -> Bool {
-        guard let bid = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
-        return Self.remoteClientBundleIDs.contains(bid)
+    private var frontBundleID: String? { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+
+    func isRemoteClientFront() -> Bool { Self.isRemoteClient(frontBundleID) }
+
+    static func isRemoteClient(_ bundleID: String?) -> Bool {
+        bundleID.map(remoteClientBundleIDs.contains) ?? false
     }
 
     /// Puts the text on the clipboard to be pasted into the remote window with ⌘V.
@@ -82,10 +97,71 @@ final class TextInserter {
     /// A synthesized ⌘V doesn't work either: clients such as Parsec read the keyboard below the
     /// CGEvent layer. The clipboard does sync to the remote machine, so the previous clipboard
     /// contents are replaced on purpose. Call on main.
-    private func copyForRemoteWindow(_ text: String) {
-        copyToClipboard(text)
+    private func copyForRemoteWindow(_ text: String) -> Int? {
+        let copied = copyToClipboard(text)
         UsageCounters.shared.count(.remoteClipboard); UsageCounters.shared.insert(.clipboard)
-        Log.info("copied \(text.utf16.count) UTF-16 units to clipboard for remote window — press ⌘V to paste")
+        Log.info("copied \(text.utf16.count) UTF-16 units to clipboard for remote window")
+        return copied
+    }
+
+    /// Moonlight sends key codes only, so typed text arrives as "aaa", and it doesn't sync the
+    /// clipboard. Its ⌃⌥⇧V shortcut types the Mac clipboard on the host.
+    private func pasteInMoonlight(copied: Int?, hasText: Bool, pressReturn: Bool) {
+        // ⌃⌥⇧V makes the host type whatever is on the clipboard, so it must still be this dictation.
+        guard Self.canPasteInMoonlight(hasText: hasText, copied: copied,
+                                       clipboard: NSPasteboard.general.changeCount, front: frontBundleID) else {
+            Log.warn("Moonlight lost focus or the clipboard changed — not pasting")
+            UsageCounters.shared.count(.insertError)
+            return
+        }
+        if IsSecureEventInputEnabled() {
+            Log.warn("Secure Input is active — can't press ⌃⌥⇧V in Moonlight; text is on the clipboard")
+            UsageCounters.shared.count(.insertError)
+            return
+        }
+        let src = CGEventSource(stateID: .hidSystemState)
+        if hasText {
+            for ev in Self.moonlightPasteEvents(src) {
+                ev.post(tap: .cghidEventTap)
+                usleep(2_500)
+            }
+            Log.info("pressed ⌃⌥⇧V to type the clipboard through Moonlight")
+        }
+        guard pressReturn else { return }
+        if hasText { usleep(150_000) }   // text and keys are sent separately; let the text land first
+        guard frontBundleID == Self.moonlightBundleID else { return }
+        postReturn(src)
+    }
+
+    static func canPasteInMoonlight(hasText: Bool, copied: Int?, clipboard: Int, front: String?) -> Bool {
+        guard front == moonlightBundleID else { return false }
+        return !hasText || copied == clipboard
+    }
+
+    /// ⌃⌥⇧V with the modifiers as their own events, since Moonlight ignores the flags on the V.
+    static func moonlightPasteEvents(_ src: CGEventSource?) -> [CGEvent] {
+        let control = CGEventFlags(rawValue: CGEventFlags.maskControl.rawValue | UInt64(NX_DEVICELCTLKEYMASK))
+        let option = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | UInt64(NX_DEVICELALTKEYMASK))
+        let shift = CGEventFlags(rawValue: CGEventFlags.maskShift.rawValue | UInt64(NX_DEVICELSHIFTKEYMASK))
+        let all: CGEventFlags = [control, option, shift]
+        let steps: [(key: Int, down: Bool, flags: CGEventFlags)] = [
+            (kVK_Control, true, control),
+            (kVK_Option, true, [control, option]),
+            (kVK_Shift, true, all),
+            (kVK_ANSI_V, true, all),
+            (kVK_ANSI_V, false, all),
+            (kVK_Shift, false, [control, option]),
+            (kVK_Option, false, control),
+            (kVK_Control, false, []),
+        ]
+        return steps.compactMap { step in
+            guard let ev = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(step.key), keyDown: step.down)
+            else { return nil }
+            if step.key != kVK_ANSI_V { ev.type = .flagsChanged }
+            ev.flags = step.flags
+            ev.setIntegerValueField(.eventSourceUserData, value: syntheticEventTag)
+            return ev
+        }
     }
 
     // MARK: - Accessibility insert

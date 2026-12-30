@@ -90,7 +90,7 @@ generation counter discards results from cancelled dictations.
   when no field is focused.
 - `StatsStore`: `history.jsonl`, stats and the Activity dashboard.
 - `MediaController`: pauses and resumes Music, Spotify and other audible apps.
-- `Community/CommunityClient`: the opt-in community stats client; the matching
+- `Sharing/`: the opt-in usage stats and leaderboard clients; the matching
   Cloudflare Worker is in `community/worker/`.
 - `Support/Log`: process-tagged, size-rotated log. `Automation/URLCommands`:
   `psyflow://` URLs (record, stop, toggle, cancel, mode, settings, dashboard).

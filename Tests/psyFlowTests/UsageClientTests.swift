@@ -255,4 +255,15 @@ final class PlatformStatsTests: XCTestCase {
         await unset.load()
         XCTAssertEqual(t.sent.count, 1, "no request without a server")
     }
+
+    @MainActor
+    func testSecureModeSendsNothing() async {
+        let suite = "platform-\(UUID())"
+        let d = UserDefaults(suiteName: suite)!
+        defer { d.removePersistentDomain(forName: suite) }
+        SecureMode.set(true, in: d)
+        let t = FakeSharingTransport()
+        await PlatformStatsClient(baseURL: "https://example.invalid", defaults: d, transport: t).load()
+        XCTAssertTrue(t.sent.isEmpty)
+    }
 }

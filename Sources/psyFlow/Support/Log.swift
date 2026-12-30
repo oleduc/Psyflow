@@ -6,8 +6,11 @@ import Foundation
 /// to `psyflow.log.1` past `maxBytes`.
 enum Log {
     static let fileURL: URL = {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("psyFlow", isDirectory: true)
+        // Unit tests log too; keep their lines out of the real log.
+        let base = NSClassFromString("XCTestCase") == nil
+            ? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            : FileManager.default.temporaryDirectory
+        let dir = base.appendingPathComponent("psyFlow", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("psyflow.log")
     }()

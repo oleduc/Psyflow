@@ -1,9 +1,10 @@
 # Security
 
 Psyflow runs on your Mac. It has no account, and what you dictate never leaves
-your Mac. It goes online only to download models (once, when you ask), to check
-this repository's GitHub releases for updates, and, if you turn them on, for the
-optional usage stats and leaderboard described in [PRIVACY.md](PRIVACY.md).
+your Mac. It goes online only to download models (the speech model during setup,
+the others when you ask), to check this repository's GitHub releases for updates,
+to load the public leaderboard when you open that page, and, if you turn them on,
+for the optional usage stats and leaderboard described in [PRIVACY.md](PRIVACY.md).
 
 ## Supported versions
 
