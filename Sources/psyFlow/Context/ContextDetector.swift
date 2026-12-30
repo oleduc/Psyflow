@@ -40,7 +40,9 @@ final class ContextDetector {
         ctx.fieldRole = field.role
         ctx.fieldLabel = field.label
         if field.role != nil || field.label != nil {
-            Log.info("field: role=\(field.role ?? "?") label=\(field.label ?? "-")")
+            // Labels can carry page content (a chat partner's name, a document title).
+            let label = GlobalSettings.logDictatedText() ? field.label ?? "-" : "(not logged)"
+            Log.info("field: role=\(field.role ?? "?") label=\(label)")
         }
 
         ctx.formatHint = Self.resolveHint(

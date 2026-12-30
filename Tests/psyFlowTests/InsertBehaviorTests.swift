@@ -89,6 +89,14 @@ final class CleanupLevelTests: XCTestCase {
     }
 }
 
+final class LoggedHostTests: XCTestCase {
+    func testOnlyTheHostIsLogged() {
+        XCTAssertEqual(DictationController.loggedHost("https://mail.example.com/u/0/?token=abc#inbox"), "mail.example.com")
+        XCTAssertEqual(DictationController.loggedHost(nil), "-")
+        XCTAssertEqual(DictationController.loggedHost("not a url"), "?")
+    }
+}
+
 final class SendItCommandTests: XCTestCase {
     func testStripsTrailingCommand() {
         XCTAssertEqual(SendItCommand.strip("Sounds good, send it."), "Sounds good")

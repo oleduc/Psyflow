@@ -83,7 +83,7 @@ final class DictationController {
         if activeMode.commandMode || activeMode.contextFromSelection {
             activeContext.selection = context.selectedText()
         }
-        Log.info("mode='\(activeMode.name)' app=\(activeContext.appName ?? "?") url=\(activeContext.url ?? "-") cmd=\(activeMode.commandMode) sel=\(activeContext.selection?.count ?? 0)")
+        Log.info("mode='\(activeMode.name)' app=\(activeContext.appName ?? "?") url=\(Self.loggedHost(activeContext.url)) cmd=\(activeMode.commandMode) sel=\(activeContext.selection?.count ?? 0)")
         // Code mode: identifiers on screen, so "get user by id" can come out as getUserById.
         if activeMode.key == "code", !SecureMode.isOn() {
             activeContext.codeIdentifiers = CodeDictation.identifiers(in: context.focusedText() ?? "")
@@ -373,6 +373,12 @@ final class DictationController {
 
     static func wordCount(_ text: String) -> Int {
         text.split { $0 == " " || $0 == "\n" }.count
+    }
+
+    /// The host of a browser URL for the log: paths and queries can hold private data.
+    static func loggedHost(_ url: String?) -> String {
+        guard let url else { return "-" }
+        return URLComponents(string: url)?.host ?? "?"
     }
 
     /// An AI pass ran past its budget: the instant text goes in instead.
