@@ -388,7 +388,7 @@ final class LeaderboardClient: ObservableObject {
         case .success(let n): name = n
         case .failure(let p): return .invalid(p.message)
         }
-        guard isAvailable else { return .unknown }
+        guard isAvailable, !SecureMode.isOn(in: defaults) else { return .unknown }
         var parts = URLComponents()
         parts.queryItems = [URLQueryItem(name: "name", value: name)]
         do {
@@ -618,7 +618,7 @@ final class LeaderboardClient: ObservableObject {
     /// Loads the public board, and this Mac's rank if joined. With a chip filter, ranks are
     /// within that chip.
     func load(range: LeaderboardRange, sort: LeaderboardSort, chip filter: ChipFilter? = nil) async {
-        guard isAvailable else { return }
+        guard isAvailable, !SecureMode.isOn(in: defaults) else { return }
         let sort = range.sorts.contains(sort) ? sort : .words
         let query = "?range=\(range.rawValue)&sort=\(sort.rawValue)" + (filter?.query ?? "")
         loading = true
@@ -653,7 +653,7 @@ final class LeaderboardClient: ObservableObject {
     /// words and the all-time speed percentile. Nil when not joined, before the server
     /// exists, or offline. Cached for five minutes.
     func myRankSummary() async -> (value: String, label: String)? {
-        guard isAvailable, isJoined, !removed, let id = installId else { return nil }
+        guard isAvailable, isJoined, !removed, !SecureMode.isOn(in: defaults), let id = installId else { return nil }
         if let c = rankCache, now().timeIntervalSince(c.at) < 300 { return c.value }
         do {
             let url = try SharingServer.url(baseURL, "/v1/me?range=week&sort=words&installId=\(id)")

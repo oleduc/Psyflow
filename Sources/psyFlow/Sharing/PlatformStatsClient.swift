@@ -26,13 +26,15 @@ final class PlatformStatsClient: ObservableObject {
     let baseURL: String
     var isAvailable: Bool { !baseURL.isEmpty }
 
+    private let defaults: UserDefaults
     private let transport: SharingTransport
     private let now: () -> Date
     private var loadedAt: Date?
 
-    init(baseURL: String = SharingServer.baseURL, transport: SharingTransport = URLSessionTransport(),
-         now: @escaping () -> Date = Date.init) {
+    init(baseURL: String = SharingServer.baseURL, defaults: UserDefaults = .standard,
+         transport: SharingTransport = URLSessionTransport(), now: @escaping () -> Date = Date.init) {
         self.baseURL = baseURL
+        self.defaults = defaults
         self.transport = transport
         self.now = now
     }
@@ -40,7 +42,7 @@ final class PlatformStatsClient: ObservableObject {
     /// Refreshes at most every five minutes (the server caches that long anyway).
     /// Leaves `stats` nil when the server is unset, unreachable, or doesn't have enough people yet.
     func load() async {
-        guard isAvailable else { return }
+        guard isAvailable, !SecureMode.isOn(in: defaults) else { return }
         if let at = loadedAt, now().timeIntervalSince(at) < 300 { return }
         do {
             let (status, data) = try await transport.send(method: "GET", url: SharingServer.url(baseURL, "/v1/platform"), body: nil)

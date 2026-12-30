@@ -510,4 +510,16 @@ final class LeaderboardClientTests: XCTestCase {
         let summary = await c.myRankSummary()
         XCTAssertNil(summary)
     }
+
+    func testSecureModeSendsNothing() async {
+        let c = await joined()
+        SecureMode.set(true, in: defaults)
+        transport.sent.removeAll()
+        await c.load(range: .week, sort: .words)
+        let availability = await c.checkAvailability("Night-Owl")
+        let summary = await c.myRankSummary()
+        XCTAssertEqual(availability, .unknown)
+        XCTAssertNil(summary)
+        XCTAssertTrue(transport.sent.isEmpty)
+    }
 }
