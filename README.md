@@ -91,8 +91,9 @@ you have to trust is yourself.
 - **Works with the network off.** After the one-time model download it dictates
   with Wi-Fi off, on a plane, or on a Mac with no internet access at all.
 - **Every connection is listed.** Psyflow goes online only to download its models,
-  to check GitHub for signed updates and, if you turn them on, to send usage counts
-  or join the leaderboard. [PRIVACY.md](PRIVACY.md) lists every field.
+  to check GitHub for signed updates, to show the public leaderboard when you open
+  that page and, if you turn them on, to send usage counts or join the leaderboard.
+  [PRIVACY.md](PRIVACY.md) lists every field.
 - **You can prove the build.** The code is open source. Every release is built by
   GitHub Actions with a signed record tying the download to its exact source
   commit, ships with a software bill of materials, and can't be changed after it's
@@ -435,8 +436,9 @@ train anything.** [PRIVACY.md](PRIVACY.md) lists every field the optional
 sharing switches send.
 
 - What you say, the audio, the text and your dictionary stay on your Mac.
-- Psyflow goes online only to download models, to check GitHub for updates, and
-  for the two sharing switches below if you turn them on.
+- Psyflow goes online only to download models, to check GitHub for updates, to
+  load the public leaderboard when you open that page, and for the two sharing
+  switches below if you turn them on.
 - Two optional switches, both **off** unless you turn them on, each with its own
   random ID so they can't be linked:
   - **Share anonymous usage stats** helps the project count users and find what

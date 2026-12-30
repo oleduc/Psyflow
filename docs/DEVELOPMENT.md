@@ -12,7 +12,7 @@ Sources/psyFlow/
   Insert/       typing into other apps (Accessibility / synthesized keys / clipboard)
   Context/      front app, URL and focused-field detection
   Config/       modes, global dictionary, snippets, importers
-  Community/    opt-in community stats client
+  Sharing/      opt-in usage stats and leaderboard clients
   UI/           SwiftUI windows and views
 Tests/psyFlowTests/   unit tests
 modes/                built-in modes (JSON)
